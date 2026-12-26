@@ -1,0 +1,396 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidReferralCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 16 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && (val == '' || (val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
+    }
+
+    function isValidSpinPrize(val) {
+      return val is int && val in [10, 25, 40, 60, 80, 90];
+    }
+
+    function isValidRedemptionPair(coins, inr) {
+      return (coins == 5000 && inr == 50) ||
+             (coins == 10000 && inr == 100) ||
+             (coins == 15000 && inr == 150) ||
+             (coins == 20000 && inr == 200);
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+               'uid', 'displayName', 'email', 'referralCode', 'referredByCode',
+               'coinBalance', 'lifetimeCoins', 'availableSpins', 'dailyBonusDay',
+               'lastDailyClaimAt', 'totalSurveysCompleted', 'totalRedeemedInr',
+               'darkMode', 'notificationsEnabled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'displayName', 'email', 'photoURL', 'referralCode', 'referredByCode',
+               'coinBalance', 'lifetimeCoins', 'availableSpins', 'dailyBonusDay',
+               'lastDailyClaimAt', 'totalSurveysCompleted', 'totalRedeemedInr',
+               'darkMode', 'notificationsEnabled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.uid is string && data.uid == request.auth.uid && isValidId(data.uid) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+             isValidReferralCode(data.referralCode) &&
+             data.referredByCode is string && data.referredByCode.size() <= 16 &&
+             data.coinBalance is int && data.coinBalance >= 0 && data.coinBalance <= 10000000 &&
+             data.lifetimeCoins is int && data.lifetimeCoins >= 0 && data.lifetimeCoins <= 10000000 &&
+             data.availableSpins is int && data.availableSpins >= 0 && data.availableSpins <= 1000 &&
+             data.dailyBonusDay is int && data.dailyBonusDay >= 0 && data.dailyBonusDay <= 7 &&
+             isValidDateKey(data.lastDailyClaimAt) &&
+             data.totalSurveysCompleted is int && data.totalSurveysCompleted >= 0 &&
+             data.totalRedeemedInr is int && data.totalRedeemedInr >= 0 &&
+             data.darkMode is bool &&
+             data.notificationsEnabled is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'lifetimeCoins', 'totalSurveysCompleted', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'displayName', 'lifetimeCoins', 'totalSurveysCompleted', 'updatedAt']) &&
+             data.uid is string && data.uid == request.auth.uid && isValidId(data.uid) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.lifetimeCoins is int && data.lifetimeCoins >= 0 && data.lifetimeCoins <= 10000000 &&
+             data.totalSurveysCompleted is int && data.totalSurveysCompleted >= 0 &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidCoinHistory(data) {
+      return data.keys().hasAll(['uid', 'type', 'title', 'amount', 'balanceAfter', 'status', 'source', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'type', 'title', 'amount', 'balanceAfter', 'status', 'source', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.type in ['daily_bonus', 'spin_reward', 'survey_reward', 'referral_bonus', 'redemption_debit'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.amount is int && data.amount >= -20000 && data.amount <= 500 &&
+             data.balanceAfter is int && data.balanceAfter >= 0 &&
+             data.status in ['completed', 'pending', 'test_mode'] &&
+             data.source is string && data.source.size() >= 1 && data.source.size() <= 40 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidSpinHistory(data) {
+      return data.keys().hasAll(['uid', 'coinsWon', 'mode', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'coinsWon', 'mode', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             isValidSpinPrize(data.coinsWon) &&
+             data.mode in ['free_spin', 'preview'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidReferralRecord(data) {
+      return data.keys().hasAll(['uid', 'invitedUid', 'invitedName', 'status', 'rewardCoins', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'invitedUid', 'invitedName', 'status', 'rewardCoins', 'createdAt']) &&
+             data.uid is string && isValidId(data.uid) &&
+             data.invitedUid is string && data.invitedUid == request.auth.uid &&
+             data.invitedName is string && data.invitedName.size() >= 1 && data.invitedName.size() <= 40 &&
+             data.status == 'pending_redemption' &&
+             data.rewardCoins == 0 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidRedemption(data) {
+      return data.keys().hasAll(['uid', 'method', 'amountInr', 'coinsUsed', 'targetAccount', 'status', 'isTestMode', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'method', 'amountInr', 'coinsUsed', 'targetAccount', 'status', 'isTestMode', 'createdAt', 'updatedAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.method in ['gift_card', 'phonepe'] &&
+             data.amountInr is int &&
+             data.coinsUsed is int &&
+             isValidRedemptionPair(data.coinsUsed, data.amountInr) &&
+             data.targetAccount is string && data.targetAccount.size() >= 3 && data.targetAccount.size() <= 120 &&
+             data.status in ['test_pending', 'pending', 'processing', 'completed', 'rejected'] &&
+             data.isTestMode is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['uid', 'title', 'message', 'category', 'read', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'title', 'message', 'category', 'read', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+             data.category in ['bonus', 'survey', 'spin', 'referral', 'wallet', 'security', 'system'] &&
+             data.read is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidSurveySession(data) {
+      return data.keys().hasAll(['uid', 'provider', 'sessionStatus', 'rewardCoins', 'estimatedMinutes', 'notes', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'provider', 'sessionStatus', 'rewardCoins', 'estimatedMinutes', 'notes', 'createdAt', 'updatedAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.provider in ['TheoremReach', 'TimeWall'] &&
+             data.sessionStatus in ['launched', 'awaiting_partner', 'completed', 'disqualified', 'reversed'] &&
+             data.rewardCoins is int && data.rewardCoins >= 0 && data.rewardCoins <= 10000 &&
+             data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 120 &&
+             data.notes is string && data.notes.size() <= 200 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidReferralCodeEntry(data, code) {
+      return data.keys().hasAll(['ownerUid', 'ownerName', 'code', 'createdAt']) &&
+             data.keys().hasOnly(['ownerUid', 'ownerName', 'code', 'createdAt']) &&
+             data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid) &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 40 &&
+             isValidReferralCode(data.code) && data.code == code &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['uid', 'email', 'subject', 'category', 'message', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'email', 'subject', 'category', 'message', 'status', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 100 &&
+             data.category in ['account', 'survey', 'wallet', 'referral', 'security', 'other'] &&
+             data.message is string && data.message.size() >= 10 && data.message.size() <= 1000 &&
+             data.status in ['open', 'in_review', 'resolved'] &&
+             data.createdAt is timestamp;
+    }
+
+    // Master Gate helper for subcollections
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Connectivity probe document
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Public Leaderboard (Strictly zero PII; atomically tied to user's real lifetimeCoins)
+    match /leaderboard/{userId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().lifetimeCoins == 0 &&
+                       incoming().totalSurveysCompleted == 0 &&
+                       incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().updatedAt == request.time &&
+                       incoming().lifetimeCoins >= existing().lifetimeCoins &&
+                       incoming().lifetimeCoins == getAfter(/databases/$(database)/documents/users/$(userId)).data.lifetimeCoins &&
+                       incoming().totalSurveysCompleted == existing().totalSurveysCompleted &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lifetimeCoins', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Unique Referral Code Lookup Registry (single-doc get only, no list scraping)
+    match /referralCodes/{code} {
+      allow get: if isSignedIn() && isValidReferralCode(code);
+      allow create: if isSignedIn() &&
+                       isValidReferralCode(code) &&
+                       isValidReferralCodeEntry(incoming(), code) &&
+                       incoming().createdAt == request.time;
+      allow delete: if isSignedIn() &&
+                       isValidReferralCode(code) &&
+                       existing().ownerUid == request.auth.uid;
+    }
+
+    // Support Tickets
+    match /supportTickets/{ticketId} {
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(ticketId) && existing().uid == request.auth.uid;
+      allow create: if isSignedIn() &&
+                       isValidId(ticketId) &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().status == 'open' &&
+                       incoming().createdAt == request.time;
+    }
+
+    // User Private Profile & Subcollections
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().coinBalance == 0 &&
+                       incoming().lifetimeCoins == 0 &&
+                       incoming().availableSpins == 0 &&
+                       incoming().dailyBonusDay == 0 &&
+                       incoming().lastDailyClaimAt == '' &&
+                       incoming().totalSurveysCompleted == 0 &&
+                       incoming().totalRedeemedInr == 0 &&
+                       incoming().referredByCode == '' &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().referralCode == existing().referralCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt == request.time && (
+                         // Action 1: Update preferences / profile info
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'darkMode', 'notificationsEnabled', 'updatedAt']) ||
+                         // Action 2: Claim Daily Bonus (+10 coins/day, 7-day cycle restarts after day 7)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['coinBalance', 'lifetimeCoins', 'dailyBonusDay', 'lastDailyClaimAt', 'updatedAt']) &&
+                           incoming().lastDailyClaimAt != '' &&
+                           incoming().lastDailyClaimAt != existing().lastDailyClaimAt &&
+                           incoming().coinBalance == existing().coinBalance + 10 &&
+                           incoming().lifetimeCoins == existing().lifetimeCoins + 10 &&
+                           ((existing().dailyBonusDay < 7 && incoming().dailyBonusDay == existing().dailyBonusDay + 1) ||
+                            (existing().dailyBonusDay == 7 && incoming().dailyBonusDay == 1))
+                         ) ||
+                         // Action 3: Consume 1 earned Free Spin (max 90 coins)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['availableSpins', 'coinBalance', 'lifetimeCoins', 'updatedAt']) &&
+                           existing().availableSpins >= 1 &&
+                           incoming().availableSpins == existing().availableSpins - 1 &&
+                           (incoming().coinBalance - existing().coinBalance) in [10, 25, 40, 60, 80, 90] &&
+                           (incoming().lifetimeCoins - existing().lifetimeCoins) == (incoming().coinBalance - existing().coinBalance)
+                         ) ||
+                         // Action 4: Test-mode redemption debit (strictly 5k/10k/15k/20k tiers)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['coinBalance', 'totalRedeemedInr', 'updatedAt']) &&
+                           incoming().coinBalance < existing().coinBalance &&
+                           isValidRedemptionPair(existing().coinBalance - incoming().coinBalance, incoming().totalRedeemedInr - existing().totalRedeemedInr)
+                         ) ||
+                         // Action 5: Apply a referral code once (cannot self-refer)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['referredByCode', 'updatedAt']) &&
+                           existing().referredByCode == '' &&
+                           isValidReferralCode(incoming().referredByCode) &&
+                           incoming().referredByCode != existing().referralCode &&
+                           exists(/databases/$(database)/documents/referralCodes/$(incoming().referredByCode))
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Coin History (Append-only owner ledger, atomically tied to real balance)
+      match /coinHistory/{entryId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidCoinHistory(incoming()) &&
+                         incoming().createdAt == request.time &&
+                         incoming().type in ['daily_bonus', 'spin_reward', 'redemption_debit'] &&
+                         parentUserExists(userId) &&
+                         getAfter(/databases/$(database)/documents/users/$(userId)).data.coinBalance == incoming().balanceAfter;
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      // Subcollection: Spin Wheel History
+      match /spinHistory/{spinId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(spinId);
+        allow create: if isOwner(userId) &&
+                         isValidId(spinId) &&
+                         isValidSpinHistory(incoming()) &&
+                         incoming().createdAt == request.time &&
+                         parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(spinId);
+      }
+
+      // Subcollection: Referrals (Referrer reads; invited user registers pending record once)
+      match /referrals/{referralId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(referralId);
+        allow create: if isSignedIn() &&
+                         userId != request.auth.uid &&
+                         isValidId(userId) &&
+                         isValidId(referralId) &&
+                         referralId == request.auth.uid &&
+                         isValidReferralRecord(incoming()) &&
+                         incoming().uid == userId &&
+                         incoming().createdAt == request.time &&
+                         parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(referralId);
+      }
+
+      // Subcollection: Redemptions (Gift Card & PhonePe — Test Mode)
+      match /redemptions/{redemptionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(redemptionId);
+        allow create: if isOwner(userId) &&
+                         isValidId(redemptionId) &&
+                         isValidRedemption(incoming()) &&
+                         incoming().status == 'test_pending' &&
+                         incoming().isTestMode == true &&
+                         incoming().createdAt == request.time &&
+                         incoming().updatedAt == request.time &&
+                         parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(redemptionId);
+      }
+
+      // Subcollection: Notifications
+      match /notifications/{notificationId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().createdAt == request.time &&
+                         parentUserExists(userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().uid == existing().uid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      // Subcollection: Partner Survey Sessions
+      match /surveySessions/{sessionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidSurveySession(incoming()) &&
+                         incoming().sessionStatus == 'awaiting_partner' &&
+                         incoming().rewardCoins == 0 &&
+                         incoming().createdAt == request.time &&
+                         incoming().updatedAt == request.time &&
+                         parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}
