@@ -1,0 +1,217 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and reward balance state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "referralCode": { "type": "string", "minLength": 6, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "referredByCode": { "type": "string", "maxLength": 16 },
+        "coinBalance": { "type": "integer", "description": "Current redeemable coin balance (>= 0)" },
+        "lifetimeCoins": { "type": "integer", "description": "Cumulative earned coins (>= 0)" },
+        "availableSpins": { "type": "integer", "description": "Earned free spin count (>= 0)" },
+        "dailyBonusDay": { "type": "integer", "description": "Current 7-day cycle day (0..7)" },
+        "lastDailyClaimAt": { "type": "string", "maxLength": 10 },
+        "totalSurveysCompleted": { "type": "integer", "description": "Verified surveys completed (>= 0)" },
+        "totalRedeemedInr": { "type": "integer", "description": "Total INR redeemed (>= 0)" },
+        "darkMode": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "referralCode",
+        "referredByCode",
+        "coinBalance",
+        "lifetimeCoins",
+        "availableSpins",
+        "dailyBonusDay",
+        "lastDailyClaimAt",
+        "totalSurveysCompleted",
+        "totalRedeemedInr",
+        "darkMode",
+        "notificationsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public leaderboard projection with no PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "lifetimeCoins": { "type": "integer" },
+        "totalSurveysCompleted": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "lifetimeCoins", "totalSurveysCompleted", "updatedAt"]
+    },
+    "CoinHistoryEntry": {
+      "title": "CoinHistoryEntry",
+      "description": "Immutable coin transaction ledger item.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["daily_bonus", "spin_reward", "survey_reward", "referral_bonus", "redemption_debit"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amount": { "type": "integer" },
+        "balanceAfter": { "type": "integer" },
+        "status": { "type": "string", "enum": ["completed", "pending", "test_mode"] },
+        "source": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "type", "title", "amount", "balanceAfter", "status", "source", "createdAt"]
+    },
+    "SpinHistoryEntry": {
+      "title": "SpinHistoryEntry",
+      "description": "Record of a spin wheel result.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "coinsWon": { "type": "integer", "enum": [10, 25, 40, 60, 80, 90] },
+        "mode": { "type": "string", "enum": ["free_spin", "preview"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "coinsWon", "mode", "createdAt"]
+    },
+    "ReferralRecord": {
+      "title": "ReferralRecord",
+      "description": "Record of an invited friend referral status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitedUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "invitedName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending_redemption", "rewarded"] },
+        "rewardCoins": { "type": "integer", "enum": [0, 500] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "invitedUid", "invitedName", "status", "rewardCoins", "createdAt"]
+    },
+    "RedemptionRequest": {
+      "title": "RedemptionRequest",
+      "description": "Gift Card or PhonePe payout request (Test Mode).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "method": { "type": "string", "enum": ["gift_card", "phonepe"] },
+        "amountInr": { "type": "integer", "enum": [50, 100, 150, 200] },
+        "coinsUsed": { "type": "integer", "enum": [5000, 10000, 15000, 20000] },
+        "targetAccount": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["test_pending", "pending", "processing", "completed", "rejected"] },
+        "isTestMode": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "method", "amountInr", "coinsUsed", "targetAccount", "status", "isTestMode", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User notification item.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["bonus", "survey", "spin", "referral", "wallet", "security", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "message", "category", "read", "createdAt"]
+    },
+    "SurveySession": {
+      "title": "SurveySession",
+      "description": "Partner survey session tracking for TheoremReach and TimeWall.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "provider": { "type": "string", "enum": ["TheoremReach", "TimeWall"] },
+        "sessionStatus": { "type": "string", "enum": ["launched", "awaiting_partner", "completed", "disqualified", "reversed"] },
+        "rewardCoins": { "type": "integer" },
+        "estimatedMinutes": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "provider", "sessionStatus", "rewardCoins", "estimatedMinutes", "notes", "createdAt", "updatedAt"]
+    },
+    "ReferralCodeEntry": {
+      "title": "ReferralCodeEntry",
+      "description": "Unique referral code registry mapping code to owner UID without PII.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "code": { "type": "string", "minLength": 6, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerName", "code", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support request submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["account", "survey", "wallet", "referral", "security", "other"] },
+        "message": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "subject", "category", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user profiles and reward balances (owner-only)."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Public leaderboard projection with no PII."
+    },
+    "/users/{userId}/coinHistory/{entryId}": {
+      "schema": { "$ref": "CoinHistoryEntry" },
+      "description": "Owner-only coin ledger history."
+    },
+    "/users/{userId}/spinHistory/{spinId}": {
+      "schema": { "$ref": "SpinHistoryEntry" },
+      "description": "Owner-only spin wheel history."
+    },
+    "/users/{userId}/referrals/{referralId}": {
+      "schema": { "$ref": "ReferralRecord" },
+      "description": "Owner-only referral history."
+    },
+    "/users/{userId}/redemptions/{redemptionId}": {
+      "schema": { "$ref": "RedemptionRequest" },
+      "description": "Owner-only Gift Card and PhonePe redemption requests."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "NotificationItem" },
+      "description": "Owner-only notifications."
+    },
+    "/users/{userId}/surveySessions/{sessionId}": {
+      "schema": { "$ref": "SurveySession" },
+      "description": "Owner-only partner survey tracking sessions."
+    },
+    "/referralCodes/{code}": {
+      "schema": { "$ref": "ReferralCodeEntry" },
+      "description": "Referral code uniqueness registry (single-doc get only)."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "SupportTicket" },
+      "description": "Customer support tickets (owner read/create only)."
+    }
+  }
+}
