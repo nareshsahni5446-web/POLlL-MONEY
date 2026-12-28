@@ -8,19 +8,19 @@ import {
   User,
   Wallet,
 } from 'lucide-react';
-import { AppProvider, useApp } from './context/AuthContext';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { LoadingScreen } from './components/LoadingScreen';
-import { OfflineBanner } from './components/OfflineBanner';
-import { CoinIcon } from './components/CoinIcon';
-import { AuthScreen } from './screens/AuthScreen';
-import { HomeScreen } from './screens/HomeScreen';
-import { SpinScreen } from './screens/SpinScreen';
-import { OffersScreen } from './screens/OffersScreen';
-import { WalletScreen } from './screens/WalletScreen';
-import { ProfileScreen } from './screens/ProfileScreen';
-import { SubPageView } from './screens/SubPages';
-import type { MainTab, SubPage } from './types/app';
+import { AppProvider, useApp } from ./AuthContext
+import { ErrorBoundary } from ./ErrorBoundry
+import { LoadingScreen } from ./LodingScreen
+import { OfflineBanner } from ./OfflineBanner
+import { CoinIcon } from ./CoinIcon
+import { AuthScreen } from ./AuthScreen
+import { HomeScreen } from ./HomeScreen
+import { SpinScreen } from ./SpinScreen
+import { OffersScreen } from ./OfferScreen
+import { WalletScreen } from ./WalletSCreen
+import { ProfileScreen } from ./ProfileScreen
+import { SubPageView } from ./SubPageView
+import type { MainTab, SubPage } from ./'types'
 
 const SUBPAGE_TITLES: Record<Exclude<SubPage, null>, string> = {
   profile: 'My Profile',
