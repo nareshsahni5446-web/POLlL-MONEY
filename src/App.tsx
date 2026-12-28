@@ -8,7 +8,7 @@ import {
   User,
   Wallet,
 } from 'lucide-react';
-import { AppProvider, useApp } from ./AuthContext
+import { AppProvider, useApp } from ./AuthContext'
 import { ErrorBoundary } from ./ErrorBoundry
 import { LoadingScreen } from ./LodingScreen
 import { OfflineBanner } from ./OfflineBanner
