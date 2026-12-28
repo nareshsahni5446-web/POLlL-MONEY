@@ -20,7 +20,7 @@ import { OffersScreen } from './OfferScreen'
 import { WalletScreen } from './WalletSCreen'
 import { ProfileScreen } from './ProfileScreen'
 import { SubPageView } from './SubPageView'
-import type { MainTab, SubPage } from './'types;
+import type { MainTab, SubPage } from './'types';
 
 const SUBPAGE_TITLES: Record<Exclude<SubPage, null>, string> = {
   profile: 'My Profile',
